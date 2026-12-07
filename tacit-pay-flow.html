@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow the money through Tacit</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  #tacit-pay-flow {
+    --ink: #14151a; --body: #3b4049; --muted: #616570; --line: #e8e8ed;
+    --accent: #6c42eb; --soft: #fafafb; --tint: #6c42eb14;
+    --mono: "IBM Plex Mono", monospace;
+    width: 100%; max-width: none; overflow: hidden; color: var(--body); background: #fff;
+    font: 400 14px/1.35 "Geist", system-ui, sans-serif;
+  }
+  #tacit-pay-flow * { box-sizing: border-box; }
+  #tacit-pay-flow :is(h2,h3,p) { margin: 0; }
+  #tacit-pay-flow .header {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 12px; padding: 17px 19px 12px;
+  }
+  #tacit-pay-flow h2 {
+    color: var(--ink); font-size: clamp(22px, 4.5vw, 29px); line-height: 1.12;
+    font-weight: 700; letter-spacing: -.025em;
+  }
+  #tacit-pay-flow button {
+    flex: 0 0 82px; min-height: 36px; padding: 6px 7px; cursor: pointer;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff;
+    font: 600 13px/1.18 "Geist", system-ui, sans-serif;
+  }
+  #tacit-pay-flow button span { margin-right: 4px; }
+  #tacit-pay-flow :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  #tacit-pay-flow .board { margin: 0 19px; border: 1px solid var(--line); }
+  #tacit-pay-flow .stages { list-style: none; margin: 0; padding: 0; }
+  #tacit-pay-flow .stage {
+    position: relative; display: grid; align-items: center;
+    grid-template-columns: 19px minmax(0,1fr) clamp(139px,38vw,238px);
+    gap: 10px; padding: 9px 11px 9px 9px; isolation: isolate;
+    background: #fff; transition: background .25s ease;
+  }
+  #tacit-pay-flow .stage + .stage { border-top: 1px solid var(--line); }
+  #tacit-pay-flow .stage[data-state="active"] { background: #faf8ff; }
+  #tacit-pay-flow .stage::before {
+    content: ""; position: absolute; z-index: -1; width: 1px;
+    background: #dcd5f5; left: 18px; top: -1px; bottom: -1px;
+  }
+  #tacit-pay-flow .stage:first-child::before { top: 50%; }
+  #tacit-pay-flow .stage:last-child::before { bottom: 50%; }
+  #tacit-pay-flow .stage[data-state="done"]::before { background: var(--accent); }
+  #tacit-pay-flow .dot {
+    position: relative; width: 9px; height: 9px; margin: auto;
+    border: 1px solid #b2a1e5; background: #fff; border-radius: 50%;
+  }
+  #tacit-pay-flow :is([data-state="done"],[data-state="active"]) .dot {
+    background: var(--accent); border-color: var(--accent);
+  }
+  #tacit-pay-flow [data-state="active"] .dot::before {
+    content: ""; position: absolute; inset: -5px; border: 1px solid var(--accent);
+    border-radius: 50%; animation: tacit-pay-ring 1s ease-out both;
+  }
+  #tacit-pay-flow .meta {
+    color: var(--muted); font: 600 9px/1.24 var(--mono);
+    letter-spacing: .045em; text-transform: uppercase;
+  }
+  #tacit-pay-flow [data-state="active"] .meta { color: #532bc8; }
+  #tacit-pay-flow h3 {
+    margin: 2px 0; color: var(--ink); font: 700 16px/1.17 "Geist", system-ui, sans-serif;
+    letter-spacing: -.02em;
+  }
+  #tacit-pay-flow .stage p { font-size: 12px; }
+
+  #tacit-pay-flow .art {
+    display: grid; grid-template-columns: minmax(0,.84fr) minmax(20px,.42fr) minmax(0,1.08fr);
+    align-items: center; align-self: stretch; min-height: 64px;
+    background: radial-gradient(circle,#ddd5f4 1px,transparent 1px) 2px 2px / 11px 11px;
+  }
+  #tacit-pay-flow .stack { display: grid; grid-auto-rows: 1fr; gap: 4px; z-index: 1; }
+  #tacit-pay-flow .chip {
+    z-index: 1; padding: 3px 4px; text-align: center; line-height: 1.15;
+    border: 1px solid #b0a1d2; background: #fff; color: var(--ink);
+  }
+  #tacit-pay-flow .chip strong { display: block; font-size: 12px; white-space: nowrap; }
+  #tacit-pay-flow .chip small { display: block; color: var(--muted); font-size: 9px; }
+  #tacit-pay-flow .chip.fixed { background: #f0f5ff; border-color: #9babd3; }
+  #tacit-pay-flow .chip.pay { background: #f3edff; border-color: #ac90ee; }
+  #tacit-pay-flow .chip.note {
+    background: repeating-linear-gradient(130deg,#f6f1ff 0 4px,#ebe2ff 4px 5px,#f6f1ff 5px 8px);
+    border-color: #9369ed;
+  }
+  #tacit-pay-flow .wire {
+    position: relative; height: 30px;
+    --wire-x: 42%; --wire-ink: #ae98e8;
+  }
+  #tacit-pay-flow .wire :is(.in,.junction,.out) { position: absolute; background: var(--wire-ink); }
+  #tacit-pay-flow .wire .in { top: 50%; left: 0; width: var(--wire-x); height: 1px; }
+  #tacit-pay-flow .wire .junction { top: 0; bottom: 0; left: var(--wire-x); width: 1px; }
+  #tacit-pay-flow .wire .out { left: var(--wire-x); right: 0; height: 1px; }
+  #tacit-pay-flow .wire .top { top: 0; }
+  #tacit-pay-flow .wire .bottom { bottom: 0; }
+  #tacit-pay-flow .wire.single .in { width: 100%; }
+  #tacit-pay-flow .wire.single .in::after {
+    content: ""; position: absolute; right: 2px; top: -2px; width: 5px; height: 5px;
+    border-top: 1px solid var(--wire-ink); border-right: 1px solid var(--wire-ink); rotate: 45deg;
+  }
+  #tacit-pay-flow [data-state="active"] .wire .in::before {
+    content: ""; position: absolute; top: -2px; width: 5px; height: 5px;
+    background: var(--accent); animation: tacit-pay-signal 490ms ease-out both;
+  }
+  #tacit-pay-flow [data-state="active"] .source { animation: tacit-pay-source 600ms ease-out both; }
+  #tacit-pay-flow [data-state="active"] .destination { animation: tacit-pay-arrive 570ms 470ms cubic-bezier(.15,.64,.34,1) both; }
+  #tacit-pay-flow [data-state="active"] .destination + .destination { animation-delay: 610ms; }
+  #tacit-pay-flow .context {
+    display: flex; justify-content: space-between; gap: 8px;
+    padding: 8px 11px; border-top: 1px solid var(--line); background: var(--soft);
+    font-size: 11px;
+  }
+  #tacit-pay-flow .context a { flex-shrink: 0; color: #532bc8; text-underline-offset: 2px; }
+  #tacit-pay-flow .footer {
+    margin-top: 10px; border-top: 1px solid var(--line); padding: 8px 19px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+    font: 700 13px/1 "Geist", system-ui, sans-serif;
+  }
+  #tacit-pay-flow .footer .eye { width: 15px; height: 15px; display: block; flex: 0 0 15px; }
+  #tacit-pay-flow .footer b { color: var(--accent); }
+  #tacit-pay-flow .footer i { color: var(--ink); font-weight: 600; }
+  #tacit-pay-flow .sr-only { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  @keyframes tacit-pay-ring { from { transform: scale(.5); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
+  @keyframes tacit-pay-signal { from { left: 0; opacity: 1; } to { left: 100%; opacity: 0; } }
+  @keyframes tacit-pay-source {
+    0%,100% { outline: 1px solid transparent; outline-offset: 1px; }
+    50% { outline: 1px solid #aa89ec; outline-offset: 4px; }
+  }
+  @keyframes tacit-pay-arrive {
+    0% { opacity: 0; transform: translate(-24px,var(--motion-y,0)) scale(.72); }
+    72% { opacity: 1; transform: translate(0,0) scale(1.055); }
+    100% { opacity: 1; transform: translate(0,0) scale(1); }
+  }
+  @media (max-width: 460px) {
+    #tacit-pay-flow .header { padding: 14px 12px 10px; }
+    #tacit-pay-flow .board { margin-inline: 12px; }
+    #tacit-pay-flow .stage { gap: 7px; grid-template-columns: 19px minmax(0,1fr) clamp(122px,37vw,168px); }
+    #tacit-pay-flow .chip { padding-inline: 2px; }
+    #tacit-pay-flow .footer { padding-inline: 12px; }
+  }
+  @media (max-width: 350px) {
+    #tacit-pay-flow .stage { grid-template-columns: 14px minmax(0,1fr) 114px; padding-inline: 7px; }
+    #tacit-pay-flow .stage::before { left: 14px; }
+    #tacit-pay-flow .art { grid-template-columns: minmax(0,.82fr) 12px minmax(0,1.11fr); }
+    #tacit-pay-flow .chip strong { font-size: 10px; }
+    #tacit-pay-flow .chip small { font-size: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #tacit-pay-flow *, #tacit-pay-flow *::before, #tacit-pay-flow *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main id="tacit-pay-flow" aria-labelledby="tacit-pay-flow-title" data-playback="ready">
+  <header class="header">
+    <h2 id="tacit-pay-flow-title">Follow the money through Tacit</h2>
+    <button type="button" data-play><span aria-hidden="true">▶</span>Play</button>
+  </header>
+  <div class="board">
+    <ol class="stages" aria-label="An ETH deposit, private payment, and optional withdrawal"></ol>
+    <div class="context"><span>Illustrative amounts, before fees</span><a href="https://github.com/z0r0z/tacit/blob/main/docs/EVM-POOL.md#split-fixed-pools-and-tacit" target="_blank" rel="noopener">Pay docs ↗</a></div>
+  </div>
+  <p class="sr-only" aria-live="polite" data-announcer></p>
+  <footer class="footer" aria-label="Moni Research">
+    <img class="eye" src="https://research.moni.ai/assets/logo-eye.svg" alt=""><b>moni</b><i>research</i>
+  </footer>
+</main>
+<script>
+(() => {
+  const root = document.getElementById('tacit-pay-flow');
+  const play = root.querySelector('[data-play]');
+  const list = root.querySelector('.stages');
+  const announcer = root.querySelector('[data-announcer]');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const eth = cents => (cents / 100).toFixed(2) + ' ETH';
+  const deposit = 137;
+  const pay = 5;
+  const toPay = deposit % 10;
+  const toTornado = deposit - toPay;
+  const change = toPay - pay;
+
+  const chip = ({quantity, label, style = '', motion = ''}, position) =>
+    `<div class="chip ${style} ${position}" style="${motion}"><strong>${eth(quantity)}</strong><small>${label}</small></div>`;
+  const stages = [
+    {
+      label: 'ETHEREUM · PUBLIC DEPOSIT', title: `Split ${eth(deposit)}`,
+      copy: 'The tacit.wei frontend routes fixed denominations to Tornado Cash and the remainder to Tacit Pay.',
+      source: {quantity:deposit,label:'Wallet'},
+      outputs: [{quantity:toTornado,label:'Tornado Cash',style:'fixed',motion:'--motion-y:12px'}, {quantity:toPay,label:'Tacit Pay',style:'pay',motion:'--motion-y:-12px'}]
+    },
+    {
+      label: 'TACIT PAY · PRIVATE TRANSFER', title: `Pay ${eth(pay)} to a .wei name`,
+      copy: 'The amount and parties stay hidden onchain. The sender keeps the change in the pool.',
+      source: {quantity:toPay,label:'Private balance',style:'note'},
+      outputs: [{quantity:pay,label:'Recipient',style:'note',motion:'--motion-y:12px'}, {quantity:change,label:'Private change',style:'note',motion:'--motion-y:-12px'}]
+    },
+    {
+      label: 'ETHEREUM · PUBLIC IF WITHDRAWN', title: 'The recipient can cash out',
+      copy: 'If they withdraw, Ethereum shows the amount and destination. The sender’s change stays private.',
+      source: {quantity:pay,label:'Private note',style:'note'},
+      outputs: [{quantity:pay,label:'Public wallet'}]
+    }
+  ];
+
+  list.innerHTML = stages.map(step => {
+    const split = step.outputs.length > 1;
+    const destinations = step.outputs.map(output => `${eth(output.quantity)} to ${output.label}`).join(', ');
+    return `<li class="stage" data-state="waiting">
+      <span class="dot" aria-hidden="true"></span>
+      <div><div class="meta">${step.label}</div><h3>${step.title}</h3><p>${step.copy}</p></div>
+      <div class="art" role="img" aria-label="${eth(step.source.quantity)} from ${step.source.label}. ${destinations}.">
+        ${chip(step.source,'source')}
+        <div class="wire ${split ? 'fork' : 'single'}"><span class="in"></span>${split ? '<span class="junction"></span><span class="out top"></span><span class="out bottom"></span>' : ''}</div>
+        <div class="stack">${step.outputs.map(output => chip(output,'destination')).join('')}</div>
+      </div>
+    </li>`;
+  }).join('');
+
+  const rows = [...list.children];
+  let timer;
+  function replay() {
+    clearTimeout(timer);
+    for (const row of rows) row.dataset.state = 'waiting';
+    root.dataset.playback = 'playing';
+    play.innerHTML = '<span aria-hidden="true">↻</span>Replay';
+
+    function advance(index) {
+      if (index > 0) rows[index - 1].dataset.state = 'done';
+      if (index === rows.length) {
+        root.dataset.playback = 'complete';
+        announcer.textContent = `${eth(toTornado)} goes to Tornado Cash. From ${eth(toPay)} in Tacit Pay, the sender pays ${eth(pay)} and keeps ${eth(change)} private.`;
+        return;
+      }
+      rows[index].dataset.state = 'active';
+      timer = setTimeout(() => advance(index + 1), reducedMotion.matches ? 35 : 1240);
+    }
+
+    // Let the waiting state paint before restarting an animation already in flight.
+    timer = setTimeout(() => advance(0), reducedMotion.matches ? 5 : 45);
+  }
+  play.addEventListener('click', replay);
+})();
+</script>
+<script>
+(() => {
+  const root = document.getElementById('tacit-pay-flow');
+  if (!root || window.parent === window) return;
+  const origin = 'https://research.moni.ai';
+  const reportHeight = () => {
+    const top = root.getBoundingClientRect().top;
+    const bottom = root.lastElementChild.getBoundingClientRect().bottom;
+    const height = Math.max(1, Math.floor(bottom - top) - 2);
+    window.parent.postMessage({ type: 'moni-widget:resize', height }, origin);
+  };
+  new ResizeObserver(reportHeight).observe(root);
+  window.addEventListener('load', reportHeight, {once:true});
+  window.addEventListener('resize', reportHeight);
+  window.addEventListener('message', event => {
+    if (event.origin === origin && event.data?.type === 'moni-widget:request-resize') reportHeight();
+  });
+  [0,100,500,1500].forEach(delay => setTimeout(reportHeight,delay));
+})();
+</script>
+</body>
+</html>
